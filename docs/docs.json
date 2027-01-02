@@ -130,6 +130,7 @@
           "docs/workflow/gitops",
           "docs/workflow/rollback",
           "docs/workflow/online-ddl",
+          "docs/workflow/renames",
           "docs/workflow/edit-plan",
           "docs/workflow/tenant-schema"
         ]

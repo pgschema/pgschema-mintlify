@@ -281,6 +281,14 @@ The tool supports comprehensive PostgreSQL schema objects (see `ir/ir.go` for co
 - A role the target lacks and no `[cluster.roles]` section creates is reported with `diff.MissingRoleError`, one wording for owners, default privilege creators, memberships and roles the schema files grant to
 - So are statements on a schema or a database itself (`NoEffectSchema`, `NoEffectDatabase`): `GRANT`/`REVOKE`/`COMMENT`/`SECURITY LABEL ... ON SCHEMA` or `ON DATABASE`, `ALTER SCHEMA ... RENAME` and every `ALTER DATABASE`. They are not managed, and on an external plan database they would change a real schema or database. `NoEffectPrivilege` covers `GRANT`/`REVOKE` on the other kinds in `unmanagedGrantTargets` (parameter, tablespace, language, foreign-data wrapper or server, large object), and `NoEffectTablespace` every `CREATE`, `ALTER`, `DROP`, `COMMENT` and `SECURITY LABEL` on a tablespace
 
+**Renames (`--rename-table`, `--rename-column`)**:
+
+- On `plan` and `apply --file` (`AddRenameFlags`); `apply --plan` refuses them, since a saved plan holds its renames. No directive in the schema files and no state in the database (#49, #875)
+- `cmd/plan/rename.go`: `parseRenames` reads `<old>=<new>` and `<table>.<old>=<new>` as SQL identifiers; `resolve` decides each flag from the target and the declared state (old only on the target and new only in the files is a rename, already renamed or a new database is a no-op, anything else an error). `<table>` is the declared name, so the new one when the table is renamed too. Flags do not chain
+- `rewind` (called by `loadDesiredState`) gives the old names back in the plan schema, tables first, so PostgreSQL rewrites the dependents and the diff runs in the target's names. `follow` then pairs constraints and indexes whose generated names differ by identical definition (one candidate each way, `pairByDefinition`) and a `serial` sequence by its owning column, and those are renamed back too
+- `GeneratePlan` runs `check` (error if the plan still drops or recreates a renamed table or column) and appends `steps()` last: followers, columns, tables, all under the old table name. `diff.Rename` (`internal/diff/rename.go`) is the step's source, and `changeLabel` (`internal/plan/plan.go`) prints `(rename to <new>)`
+- Rejected: partitioned tables and partitions, inheritance, `[data]` and `[ignore]` tables, other object kinds, an old name reused in the same plan. `TestRename*` (`cmd/rename_integration_test.go`) covers it
+
 **pgschema Directives**:
 
 - Special SQL comments control behavior: `--pgschema-lock-timeout`, `--pgschema-no-transaction`
@@ -321,6 +329,7 @@ The tool supports comprehensive PostgreSQL schema objects (see `ir/ir.go` for co
 - `table.go`, `column.go`, `constraint.go`, `index.go`, `trigger.go`, `view.go`, `function.go`, `procedure.go`, `sequence.go`, `type.go`, `policy.go` - Object-specific diff operations
 - `privilege.go`, `column_privilege.go`, `default_privilege.go` - Permission management (GRANT/REVOKE, column-level privileges)
 - `owner.go` - Schema ownership step for `[schema] owner` (`ALTER SCHEMA ... OWNER TO`)
+- `rename.go` - The rename step of `--rename-table` and `--rename-column` and its SQL
 - `database.go` - The database owner step for `[database] owner` (`ALTER DATABASE ... OWNER TO`)
 - `role.go` - Role and membership steps for `[cluster]` (`CREATE`/`ALTER ROLE`, `GRANT role TO member`, `REVOKE role FROM member`)
 - `collector.go` - SQL collection with context

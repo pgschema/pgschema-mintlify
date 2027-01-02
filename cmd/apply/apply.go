@@ -35,6 +35,9 @@ var (
 	applyRole            string
 	applyApplicationName string
 
+	applyRenameTables  []string
+	applyRenameColumns []string
+
 	// Plan database connection flags (optional - for using external database instead of embedded postgres)
 	applyPlanDBHost     string
 	applyPlanDBPort     int
@@ -91,6 +94,8 @@ func init() {
 	util.AddCertificateFlags(ApplyCmd, "plan-", "PGSCHEMA_PLAN_")
 	util.AddConfigFlag(ApplyCmd)
 
+	planCmd.AddRenameFlags(ApplyCmd, &applyRenameTables, &applyRenameColumns)
+
 	// Mark file and plan as mutually exclusive
 	ApplyCmd.MarkFlagsMutuallyExclusive("file", "plan")
 }
@@ -112,6 +117,11 @@ type ApplyConfig struct {
 	Role            string // Role the target sessions switch to. A saved plan is applied as the role it records
 	ApplicationName string
 	SSLMode         string
+
+	// RenameTables and RenameColumns are the values of --rename-table and
+	// --rename-column. Only a plan made from File takes them.
+	RenameTables  []string
+	RenameColumns []string
 
 	// ConfigFile is the project configuration file. Empty means pgschema.toml in
 	// the current directory, if present.
@@ -141,6 +151,8 @@ func (config *ApplyConfig) planConfig() *planCmd.PlanConfig {
 		SSLMode:          config.SSLMode,
 		LockTimeout:      config.LockTimeout,
 		Role:             config.Role,
+		RenameTables:     config.RenameTables,
+		RenameColumns:    config.RenameColumns,
 		TargetConnection: config.TargetConnection,
 		PlanDBConnection: config.PlanDBConnection,
 		PlanDBHost:       config.PlanDBHost,
@@ -349,6 +361,9 @@ func RunApply(cmd *cobra.Command, args []string) error {
 	if err := validateFileExtension(applyFile, applyPlan); err != nil {
 		return err
 	}
+	if applyPlan != "" && len(applyRenameTables)+len(applyRenameColumns) > 0 {
+		return fmt.Errorf("--rename-table and --rename-column cannot be used with --plan: a saved plan already holds its renames. Pass them to the plan command that writes the plan, or to apply --file")
+	}
 
 	configFile, err := util.ConfigFileFromFlag(cmd)
 	if err != nil {
@@ -408,6 +423,8 @@ func RunApply(cmd *cobra.Command, args []string) error {
 	} else {
 		// Using --file flag, will need desired state provider
 		config.File = applyFile
+		config.RenameTables = applyRenameTables
+		config.RenameColumns = applyRenameColumns
 
 		config.PlanDBConnection, err = util.PlanDBFromFlags(cmd, util.ConnectionConfig{
 			Host:            applyPlanDBHost,

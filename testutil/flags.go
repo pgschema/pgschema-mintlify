@@ -14,6 +14,14 @@ func ResetFlags(t testing.TB, flags *pflag.FlagSet) {
 	t.Helper()
 	reset := func() {
 		flags.VisitAll(func(f *pflag.Flag) {
+			// A list flag appends: setting its default would add "[]" to it.
+			if list, ok := f.Value.(pflag.SliceValue); ok {
+				if err := list.Replace(nil); err != nil {
+					t.Errorf("Failed to reset --%s: %v", f.Name, err)
+				}
+				f.Changed = false
+				return
+			}
 			if f.Value.String() != f.DefValue {
 				if err := f.Value.Set(f.DefValue); err != nil {
 					t.Errorf("Failed to reset --%s: %v", f.Name, err)

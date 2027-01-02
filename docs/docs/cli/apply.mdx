@@ -189,6 +189,18 @@ When using File Mode (`--file`), the apply command generates a plan internally u
   disables retries for the entire group. A hand-added step that omits the field defaults to `false` and has the same effect.
 </ParamField>
 
+<ParamField path="--rename-table" type="string">
+  Rename a table instead of dropping and creating it, as `<old>=<new>`. Repeatable. File Mode only.
+
+  A saved plan already holds its renames, so the flag is an error with `--plan`. Pass it to the [`plan`](/docs/cli/plan#param-rename-table) command that writes the plan. See [Rename a Table or Column](/docs/workflow/renames).
+</ParamField>
+
+<ParamField path="--rename-column" type="string">
+  Rename a column instead of dropping and adding it, as `<table>.<old>=<new>`. Repeatable. File Mode only.
+
+  `<table>` is the name in the schema files, which is the new name when the table is renamed in the same run.
+</ParamField>
+
 <ParamField path="--application-name" type="string" default="pgschema">
   Application name for database connection (visible in pg_stat_activity) (env: PGAPPNAME)
 

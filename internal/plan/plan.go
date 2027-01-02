@@ -527,10 +527,25 @@ const labelAdoptCandidate = "adopt finished candidate"
 
 // changeLabel returns the label of the change a diff makes, if it has one.
 func changeLabel(d diff.Diff) string {
+	if rename, ok := d.Source.(*diff.Rename); ok {
+		return renameLabel + ir.QuoteIdentifier(rename.To)
+	}
 	if indexDiff, ok := d.Source.(*diff.IndexDiff); ok && d.Operation == diff.DiffOperationAlter && indexDiff.ReusedCandidate != "" {
 		return labelAdoptCandidate
 	}
 	return ""
+}
+
+// renameLabel starts the label of a rename asked for with --rename-table or
+// --rename-column, or of a generated name that follows one. (#49)
+const renameLabel = "rename to "
+
+// withLabel adds the label of a change to what the listing says about it.
+func withLabel(text, label string) string {
+	if label == "" {
+		return text
+	}
+	return text + " (" + label + ")"
 }
 
 // indexAlterLabel describes an index alteration in the listing. An online
@@ -842,6 +857,7 @@ func (p *Plan) writeDetailedChangesFromSteps(summary *strings.Builder, displayNa
 func (p *Plan) writeTableChanges(summary *strings.Builder, c *color.Color) {
 	// Group all changes by table path and track operations
 	tableOperations := make(map[string]string) // table_path -> operation
+	tableLabels := make(map[string]string)     // table_path -> label
 	type subResource struct {
 		operation string
 		path      string
@@ -853,8 +869,14 @@ func (p *Plan) writeTableChanges(summary *strings.Builder, c *color.Color) {
 	}
 	subResources := make(map[string][]subResource)
 
-	// Track all seen operations globally to avoid duplicates across groups
-	seenOperations := make(map[string]bool) // "path.operation.subType" -> true
+	// Track all seen operations globally to avoid duplicates across groups.
+	// A label is kept from whichever of them has one: a column can be altered
+	// and renamed in one plan.
+	type seenAt struct {
+		table string
+		index int
+	}
+	seenOperations := make(map[string]seenAt) // "path.operation.subType" -> its entry
 
 	for _, step := range p.changes() {
 		if step.Type == diff.DiffTypeTableData.String() {
@@ -869,14 +891,21 @@ func (p *Plan) writeTableChanges(summary *strings.Builder, c *color.Color) {
 		if stepObjTypeStr == "tables" {
 			// This is a table-level change, record the operation
 			tableOperations[step.Path] = step.Operation
+			if step.Label != "" {
+				tableLabels[step.Path] = step.Label
+			}
 		} else if isSubResource(step.Type) && strings.HasPrefix(step.Type, "table.") {
 			// This is a table sub-resource change (skip view sub-resources)
 			tablePath := extractTablePathFromSubResource(step.Path, step.Type)
 			if tablePath != "" {
 				// Deduplicate all operations based on (type, operation, path) triplet
 				operationKey := step.Path + "." + step.Operation + "." + step.Type
-				if !seenOperations[operationKey] {
-					seenOperations[operationKey] = true
+				if at, seen := seenOperations[operationKey]; seen {
+					if step.Label != "" {
+						subResources[at.table][at.index].label = step.Label
+					}
+				} else {
+					seenOperations[operationKey] = seenAt{tablePath, len(subResources[tablePath])}
 					subResources[tablePath] = append(subResources[tablePath], subResource{
 						operation: step.Operation,
 						path:      step.Path,
@@ -922,7 +951,7 @@ func (p *Plan) writeTableChanges(summary *strings.Builder, c *color.Color) {
 		}
 
 		tableName := getLastPathComponent(tablePath)
-		fmt.Fprintf(summary, "  %s %s\n", symbol, tableName)
+		fmt.Fprintf(summary, "  %s %s\n", symbol, withLabel(tableName, tableLabels[tablePath]))
 
 		// Show sub-resources for this table
 		if subResourceList, exists := subResources[tablePath]; exists {
@@ -977,7 +1006,7 @@ func (p *Plan) writeTableChanges(summary *strings.Builder, c *color.Color) {
 
 				// Clean up sub-resource type for display (remove "table." prefix)
 				displaySubType := strings.TrimPrefix(subRes.subType, "table.")
-				fmt.Fprintf(summary, "    %s %s (%s)\n", operationSymbol(c, subRes.operation), objectName, displaySubType)
+				fmt.Fprintf(summary, "    %s %s\n", operationSymbol(c, subRes.operation), withLabel(fmt.Sprintf("%s (%s)", objectName, displaySubType), subRes.label))
 			}
 		}
 	}
@@ -1267,7 +1296,11 @@ func (p *Plan) nonTableChanges(objType string) []nonTableChange {
 		stepObjTypeStr = strings.ReplaceAll(stepObjTypeStr, "_", " ")
 
 		if stepObjTypeStr == objType {
-			changes = append(changes, nonTableChange{operation: step.Operation, path: step.Path})
+			change := nonTableChange{operation: step.Operation, path: step.Path}
+			if strings.HasPrefix(step.Label, renameLabel) {
+				change.flags = []string{step.Label}
+			}
+			changes = append(changes, change)
 		}
 	}
 

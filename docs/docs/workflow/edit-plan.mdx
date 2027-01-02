@@ -1,12 +1,12 @@
 ---
 title: "Edit a Plan"
-description: "Edit a generated plan to backfill a column, turn a drop-and-add into a rename, or add any step the diff cannot infer."
+description: "Edit a generated plan to backfill a column or add any step the diff cannot infer."
 ---
 
 `plan` works out its SQL from the difference between two schemas. Some changes need a step that the difference cannot express:
 
 - A new `NOT NULL` column needs values for the rows that already exist.
-- A renamed column looks like one column dropped and another added.
+- A renamed view or sequence looks like one object dropped and another created. Tables and columns have [flags for that](/docs/workflow/renames).
 
 For these, declare the end state in your schema file as usual, generate a plan, then edit `plan.json` before you apply it.
 
@@ -143,36 +143,11 @@ CREATE TABLE users (
 On a large table, a backfill in the same transaction holds its locks for the whole update. Split the change in three: apply a plan that adds the column as nullable, run the `UPDATE` in batches with your own tooling, then apply a second plan that sets `NOT NULL`. See [Online DDL](/docs/workflow/online-ddl#not-null-constraints) for how `pgschema` adds the constraint without a long lock.
 </Tip>
 
-## Example: Rename a Column
+## Example: Rename an Object
 
-`pgschema` compares states, so it cannot tell a rename from a drop and an add. Renaming `fullname` to `full_name` in the schema file produces a plan that loses the column's data:
+For a table or a column, do not edit the plan: pass [`--rename-table` or `--rename-column`](/docs/workflow/renames), and `plan` writes the rename and the names that follow it.
 
-```json plan.json
-{
-  "groups": [
-    {
-      "steps": [
-        {
-          "sql": "ALTER TABLE users DROP COLUMN fullname;",
-          "can_run_in_transaction": true,
-          "type": "table.column",
-          "operation": "drop",
-          "path": "public.users.fullname"
-        },
-        {
-          "sql": "ALTER TABLE users ADD COLUMN full_name text NOT NULL;",
-          "can_run_in_transaction": true,
-          "type": "table.column",
-          "operation": "create",
-          "path": "public.users.full_name"
-        }
-      ]
-    }
-  ]
-}
-```
-
-Replace both steps with one rename:
+Other objects have no flag. `pgschema` compares states, so renaming a materialized view from `daily_totals` to `daily_sales` in the schema file plans a `DROP MATERIALIZED VIEW` step and a `CREATE MATERIALIZED VIEW` step, and the view is built again from scratch. Replace both steps with one rename:
 
 ```json plan.json
 {
@@ -180,11 +155,7 @@ Replace both steps with one rename:
     {
       "steps": [
         {
-          "sql": "ALTER TABLE users RENAME COLUMN fullname TO full_name;",
-          "can_run_in_transaction": true,
-          "type": "table.column",
-          "operation": "alter",
-          "path": "public.users.fullname"
+          "sql": "ALTER MATERIALIZED VIEW daily_totals RENAME TO daily_sales;"
         }
       ]
     }
@@ -192,8 +163,8 @@ Replace both steps with one rename:
 }
 ```
 
-After `apply`, the column has its new name and its data, and the next `plan` reports no changes.
+After `apply`, the view has its new name and its contents, and the next `plan` reports no changes.
 
 <Note>
-A renamed table keeps the names of its constraints, such as `account_pkey`. If your schema file lets PostgreSQL name them, rename them in the same edit with `ALTER TABLE ... RENAME CONSTRAINT`, or the next plan drops and recreates them under the new names.
+A renamed object keeps the names of what belongs to it, such as the indexes of a materialized view. If your schema file lets PostgreSQL name them, rename them in the same edit, or the next plan drops and recreates them under the new names.
 </Note>

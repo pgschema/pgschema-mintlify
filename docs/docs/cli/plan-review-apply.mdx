@@ -69,11 +69,11 @@ SELECT ...
 | Check | What to look for |
 | --- | --- |
 | Scope | Expect only `users` here. If unrelated objects appear, check the target database, schema, [ignore rules](/docs/cli/ignore) and [entry file](/docs/workflow/modular-schema-files). |
-| Data loss | Investigate every unexpected `DROP`. A dropped column and a new column might be a rename. Applying both statements would discard the old values. |
+| Data loss | Investigate every unexpected `DROP`. A dropped column and a new column might be a rename. Applying both statements would discard the old values. Plan again with [`--rename-column`](/docs/workflow/renames). |
 | Existing rows | The new column here accepts `NULL`. For a required column, check how existing rows will get a value. |
 | Locks and commits | Check which statements run together, how long they may hold locks and what will already have committed if a later group fails. See [Online DDL](#online-ddl). |
 
-If the desired schema is wrong, fix the files and plan again. If the desired schema is right but the migration needs a rename or a backfill, [edit the steps in `plan.json`](/docs/workflow/edit-plan). Review the edited SQL before applying it. The original `plan.txt` won't reflect those edits.
+If the desired schema is wrong, fix the files and plan again. If the desired schema is right but a table or a column was renamed, plan again with [`--rename-table` or `--rename-column`](/docs/workflow/renames). If the migration needs a backfill, [edit the steps in `plan.json`](/docs/workflow/edit-plan). Review the edited SQL before applying it. The original `plan.txt` won't reflect those edits.
 
 ### Step 3: Apply the changes
 
@@ -127,5 +127,6 @@ The [Guides](/docs/workflow/local-to-production) apply this workflow to common s
 - [GitOps](/docs/workflow/gitops): run `plan` and `apply` from your CI pipeline
 - [Rollback](/docs/workflow/rollback): return to a previous version of the schema
 - [Online DDL](/docs/workflow/online-ddl): change indexes and constraints without blocking writes
-- [Edit a Plan](/docs/workflow/edit-plan): add a backfill, or turn a drop and add into a rename
+- [Rename a Table or Column](/docs/workflow/renames): keep the rows when a name changes
+- [Edit a Plan](/docs/workflow/edit-plan): add a backfill or another step the diff cannot infer
 - [Tenant Schema Reconciliation](/docs/workflow/tenant-schema): apply one schema file to every tenant schema

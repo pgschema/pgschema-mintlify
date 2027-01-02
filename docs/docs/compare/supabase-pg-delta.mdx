@@ -136,11 +136,11 @@ Both tools target this level.
 | Security labels | <Badge color="green">Supported</Badge> | <Badge color="gray">Unsupported</Badge> |
 | Object ownership (`OWNER TO`) | <Badge color="green">Supported</Badge> | Schema and database owner only |
 | Operators, operator classes, text search, statistics, casts, transforms | <Badge color="gray">Unsupported</Badge> | <Badge color="gray">Unsupported</Badge> |
-| Renames | Detected, with a prompt to confirm | Drop and create |
+| Renames | Detected, with a prompt to confirm | Tables and columns, declared with a flag |
 
 **Ownership.** pgschema ignores `OWNER TO` in schema files, like `pg_dump --no-owner`, so one schema file works across environments with different owners. It manages the [owner of the schema and of the database](/docs/cli/schema-database-owner) from `pgschema.toml`, and [`--role`](/docs/cli/schema-database-owner#running-as-another-role) makes new objects belong to a role other than the login. It never transfers existing tables or functions. pg-delta records each object's owner and emits `ALTER ... OWNER TO`.
 
-**Renames.** The `pgdelta` CLI defaults to `--renames prompt`. It asks about each candidate and treats an unconfirmed one as a drop and a create. `--accept-rename <from>=<to>` confirms one without a prompt. pgschema compares states, so a rename is a drop and a create. You can [edit the plan](/docs/workflow/edit-plan) to make it a rename.
+**Renames.** The `pgdelta` CLI defaults to `--renames prompt`. It asks about each candidate and treats an unconfirmed one as a drop and a create. `--accept-rename <from>=<to>` confirms one without a prompt. pgschema never guesses: a changed name is a drop and a create unless [`--rename-table` or `--rename-column`](/docs/workflow/renames) names it, and those cover tables and columns. For other objects you can [edit the plan](/docs/workflow/edit-plan).
 
 ### Database- and cluster-level objects
 
@@ -265,7 +265,7 @@ It is less expressive than a profile, and it is documented. Neither mechanism co
 | Verification | `prove` on a clone, `drift`, `schema lint` | Test suite and staging runs |
 | Shadow database | Docker or Podman in the Supabase CLI. Standalone, a temporary database on the target's cluster or one you supply | Embedded Postgres or `--plan-host` |
 | Excluding objects | Profiles, with rules documented only in source | `[ignore]` globs in `pgschema.toml` |
-| Renames | Detected, with a prompt to confirm | Drop and create, or edit the plan |
+| Renames | Detected, with a prompt to confirm | `--rename-table` and `--rename-column`, or edit the plan |
 
 Both are open source. Try each on a copy of your database, and the gaps that matter to you will show up in the first plan.
 

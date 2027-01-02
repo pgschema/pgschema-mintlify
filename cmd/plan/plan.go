@@ -43,6 +43,9 @@ var (
 	planDBSSLMode   string
 	planLockTimeout string
 	planRole        string
+
+	planRenameTables  []string
+	planRenameColumns []string
 )
 
 var PlanCmd = &cobra.Command{
@@ -88,6 +91,8 @@ func init() {
 	PlanCmd.Flags().StringVar(&planRole, "role", "", "Role to run as on the target database, as SET ROLE does. New objects belong to it. The login must be a member of the role")
 	PlanCmd.Flags().StringVar(&planLockTimeout, "lock-timeout", "", "Maximum time to wait for a database lock while reading the schema (e.g., 30s, 5m, 1h). When set, a read that fails to acquire a lock is automatically retried with exponential backoff")
 
+	AddRenameFlags(PlanCmd, &planRenameTables, &planRenameColumns)
+
 	PlanCmd.MarkFlagRequired("file")
 }
 
@@ -116,6 +121,8 @@ func runPlan(cmd *cobra.Command, args []string) error {
 		ConfigFile:       configFile,
 		LockTimeout:      planLockTimeout,
 		Role:             planRole,
+		RenameTables:     planRenameTables,
+		RenameColumns:    planRenameColumns,
 	}
 	config.PlanDBConnection, err = util.PlanDBFromFlags(cmd, util.ConnectionConfig{
 		Host:            planDBHost,
@@ -178,6 +185,12 @@ type PlanConfig struct {
 	// Role is the role the target sessions switch to, which the plan
 	// database never does. The plan records it for apply.
 	Role string
+
+	// RenameTables and RenameColumns are the values of --rename-table
+	// (<old>=<new>) and --rename-column (<table>.<old>=<new>): names that
+	// changed in the schema files by a rename. See rename.go.
+	RenameTables  []string
+	RenameColumns []string
 
 	// ConfigFile is the project configuration file. Empty means pgschema.toml in
 	// the current directory, if present.
@@ -327,6 +340,11 @@ func GeneratePlan(config *PlanConfig, provider postgres.DesiredStateProvider) (*
 	}
 	ignoreConfig := projectConfig.Ignore
 
+	renames, err := parseRenames(config.Schema, config.RenameTables, config.RenameColumns)
+	if err != nil {
+		return nil, err
+	}
+
 	// Process desired state file with include directives
 	processor := include.NewProcessor(filepath.Dir(config.File))
 	desiredState, err := processor.ProcessFile(config.File)
@@ -428,7 +446,7 @@ func GeneratePlan(config *PlanConfig, provider postgres.DesiredStateProvider) (*
 		}
 		inspection.Ignore = &ignore
 	}
-	desiredStateIR, schemaToInspect, err := loadDesiredState(ctx, config, provider, &inspection, desiredState)
+	desiredStateIR, schemaToInspect, err := loadDesiredState(ctx, config, provider, &inspection, desiredState, currentStateIR, renames)
 	if err != nil {
 		return nil, err
 	}
@@ -490,6 +508,12 @@ func GeneratePlan(config *PlanConfig, provider postgres.DesiredStateProvider) (*
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate migration: %w", err)
 	}
+	// The comparison ran in the target's names. The renames follow every
+	// other change of the schema, which uses those names too.
+	if err := renames.check(diffs); err != nil {
+		return nil, err
+	}
+	diffs = append(diffs, renames.steps()...)
 	// Create roles and grant access before changing ownership or privileges.
 	// Keep access through the schema steps before reducing memberships.
 	databaseSteps := diff.GenerateDatabaseMigration(databaseOwner, currentStateIR.Database)
@@ -505,11 +529,19 @@ func GeneratePlan(config *PlanConfig, provider postgres.DesiredStateProvider) (*
 	return migrationPlan, nil
 }
 
+// AddRenameFlags adds --rename-table and --rename-column to a command that
+// plans from schema files. The values are not split at commas, which a quoted
+// name may contain.
+func AddRenameFlags(cmd *cobra.Command, tables, columns *[]string) {
+	cmd.Flags().StringArrayVar(tables, "rename-table", nil, "Rename a table that has a new name in the schema files, instead of dropping it and creating the new one: <old>=<new>. Does nothing where the rename is already applied. Repeat for more tables")
+	cmd.Flags().StringArrayVar(columns, "rename-column", nil, "Rename a column that has a new name in the schema files, instead of dropping it and adding the new one: <table>.<old>=<new>, with the table as the schema files name it. Does nothing where the rename is already applied. Repeat for more columns")
+}
+
 // loadDesiredState loads the schema files into the plan database and inspects
 // the result. The IR it returns still names the schema of the plan database
 // that the files were loaded into, which is the second result; GeneratePlan
 // renames it to the target schema.
-func loadDesiredState(ctx context.Context, config *PlanConfig, provider postgres.DesiredStateProvider, projectConfig *util.Config, desiredState string) (*ir.IR, string, error) {
+func loadDesiredState(ctx context.Context, config *PlanConfig, provider postgres.DesiredStateProvider, projectConfig *util.Config, desiredState string, current *ir.IR, renames *renames) (*ir.IR, string, error) {
 	// Roles are shared across databases. A placeholder on an external plan
 	// host could create the very role whose absence the plan just recorded.
 	applySchema := provider.ApplySchema
@@ -538,9 +570,24 @@ func loadDesiredState(ctx context.Context, config *PlanConfig, provider postgres
 	// in for - the Inspector needs both to correctly scope extension-owned
 	// type handling to the real schema, not the temp one (PR #608 review
 	// feedback; see Inspector.SetManagedSchema).
-	desiredStateIR, err := projectConfig.InspectDatabase(&inspection, schemaToInspect, config.Schema)
+	inspect := func() (*ir.IR, error) {
+		desired, err := projectConfig.InspectDatabase(&inspection, schemaToInspect, config.Schema)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get desired state: %w", err)
+		}
+		return desired, nil
+	}
+	desiredStateIR, err := inspect()
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to get desired state: %w", err)
+		return nil, "", err
+	}
+	// Renamed tables and columns get their old names back before the
+	// comparison (--rename-table, --rename-column).
+	if renames.any() {
+		desiredStateIR, err = renames.rewind(ctx, &inspection, schemaToInspect, current, desiredStateIR, projectConfig, inspect)
+		if err != nil {
+			return nil, "", err
+		}
 	}
 
 	if err := warnUnmanagedRows(ctx, warningWriter, &inspection, desiredStateIR, schemaToInspect, projectConfig.Data); err != nil {

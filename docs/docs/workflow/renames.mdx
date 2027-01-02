@@ -1,0 +1,177 @@
+---
+title: "Rename a Table or Column"
+description: "Rename a table or a column and keep its rows, with --rename-table and --rename-column."
+---
+
+`pgschema` compares two states. A table or column whose name changed in the schema files looks like one object dropped and another created, and that plan loses the rows.
+
+Two flags on [`plan`](/docs/cli/plan) and [`apply --file`](/docs/cli/apply) say that the change is a rename:
+
+```bash
+--rename-table <old>=<new>
+--rename-column <table>.<old>=<new>
+```
+
+The schema files stay a plain description of the end state. Nothing is added to them and nothing is recorded in the database.
+
+## Rename a Column
+
+<Steps>
+  <Step title="Change the name in the schema file">
+    ```sql schema.sql
+    CREATE TABLE users (
+        id bigserial PRIMARY KEY,
+        email_address text UNIQUE   -- was: email
+    );
+    ```
+  </Step>
+
+  <Step title="Plan with the flag">
+    ```bash
+    pgschema plan --host localhost --db myapp --user postgres --file schema.sql \
+      --rename-column users.email=email_address
+    ```
+
+    ```
+    Plan: 1 to modify.
+
+    Summary by type:
+      tables: 1 to modify
+
+    Tables:
+      ~ users
+        ~ email (column) (rename to email_address)
+        ~ users_email_key (constraint) (rename to users_email_address_key)
+
+    SQL to be executed:
+    --------------------------------------------------
+
+    ALTER TABLE users RENAME CONSTRAINT users_email_key TO users_email_address_key;
+
+    ALTER TABLE users RENAME COLUMN email TO email_address;
+    ```
+
+    Without the flag, the same schema file plans `DROP COLUMN email` and `ADD COLUMN email_address`.
+  </Step>
+
+  <Step title="Apply">
+    Apply the saved plan, or pass the same flags to `apply --file`. Afterwards the database matches the schema file, and a plan without the flag reports no changes.
+  </Step>
+</Steps>
+
+## Rename a Table
+
+```bash
+pgschema plan --host localhost --db myapp --user postgres --file schema.sql \
+  --rename-table users=accounts
+```
+
+To rename a table and one of its columns in the same run, name the table in `--rename-column` as the schema files do, which is the new name:
+
+```bash
+pgschema plan --host localhost --db myapp --user postgres --file schema.sql \
+  --rename-table users=accounts \
+  --rename-column accounts.email=email_address
+```
+
+```
+Plan: 2 to modify.
+
+Summary by type:
+  sequences: 1 to modify
+  tables: 1 to modify
+
+Sequences:
+  ~ users_id_seq (rename to accounts_id_seq)
+
+Tables:
+  ~ users (rename to accounts)
+    ~ email (column) (rename to email_address)
+    ~ users_email_key (constraint) (rename to accounts_email_address_key)
+    ~ users_pkey (constraint) (rename to accounts_pkey)
+
+SQL to be executed:
+--------------------------------------------------
+
+ALTER TABLE users RENAME CONSTRAINT users_email_key TO accounts_email_address_key;
+
+ALTER TABLE users RENAME CONSTRAINT users_pkey TO accounts_pkey;
+
+ALTER SEQUENCE users_id_seq RENAME TO accounts_id_seq;
+
+ALTER TABLE users RENAME COLUMN email TO email_address;
+
+ALTER TABLE users RENAME TO accounts;
+```
+
+Both flags can be repeated. Names are SQL identifiers relative to `--schema`: an unquoted name is folded to lower case, and a name with other characters takes double quotes, such as `--rename-table '"User Accounts"=accounts'`.
+
+## What Follows a Rename
+
+PostgreSQL itself follows a rename in everything that refers to the table or column: foreign keys from other tables, views, policies, triggers, check constraints, generated columns, index definitions and comments. None of that appears in the plan.
+
+Names that PostgreSQL generated from the old name do not change by themselves. `pgschema` renames them, so the database ends up with the names a fresh database would get from the same schema files:
+
+| Object | Example | Renamed when |
+| --- | --- | --- |
+| Constraint | `users_pkey` → `accounts_pkey` | The schema files give a constraint of the same definition another name |
+| Index | `users_email_idx` → `users_email_address_idx` | The schema files give an index of the same definition another name |
+| Sequence of a `serial` column | `users_id_seq` → `accounts_id_seq` | The column owns one sequence, under another name |
+
+A name you wrote yourself, such as `CONSTRAINT users_pk PRIMARY KEY (id)`, is the same on both sides and stays. If two constraints or indexes of a table have the same definition, nothing says which name belongs to which, and they are dropped and created as without a rename.
+
+A view that returns the renamed column under its own name, such as `SELECT id, email FROM users`, changes its output column. It is replaced in the same plan.
+
+## Other Changes in the Same Plan
+
+A plan can rename and change at once. Adding a column to a renamed table, changing the type or the default of a renamed column, and any change to other objects work as usual. Everything else in the plan runs under the old names, and the renames run last, together in one transaction.
+
+One combination needs two runs. The body of a function or procedure is text, which PostgreSQL does not rewrite, so a body that reads the renamed table uses the new name while the rest of the plan still runs under the old one. That is fine as long as nothing runs the function during the plan. A step that does, such as a new column whose default calls the function for the rows that exist, fails in `apply` with `relation "accounts" does not exist`, and the transaction rolls back. In a schema other than `public` it can also succeed with the wrong rows: `apply` searches `public` after the schema, so the function reads a table of the new name there if one exists. Apply the rename first, then make that change in a second run.
+
+A rename takes an `ACCESS EXCLUSIVE` lock on the table for an instant and rewrites nothing. The old name is gone when the transaction commits, so deploy the application that uses the new name with it.
+
+## Rolling Out to Several Environments
+
+A flag applies to a database only if the rename is still due there. `pgschema` looks at the target:
+
+| Target has | Result |
+| --- | --- |
+| Old name only | Rename |
+| New name only | Nothing to do: already renamed |
+| Neither table | Nothing to do: the table is created under the new name, with its columns |
+| The table, with neither column | Error: the flag matched no column |
+| Both | Error |
+
+So the same command line works for every environment that has the old name or the new one, whether it is one release behind or several, and for a new database. Keep the flags on the command until every environment has the rename, then remove them.
+
+A database whose table never had the column under either name is the exception. There the flag is an error, because a typo in the old name looks the same. Run that database without the column flag, and the column is added under the new name.
+
+In a [plan, review, apply](/docs/cli/plan-review-apply) pipeline, pass the flags to `plan`. The saved plan holds the renames, and `apply --plan` takes no rename flags.
+
+## When a Flag Is Rejected
+
+A flag that does not come to a rename is an error, never a fallback to drop and create:
+
+| Message | Cause |
+| --- | --- |
+| `table "acounts" is not declared in the schema files` | A typo in the new name, or the schema files were not changed yet |
+| `table "users" is still declared in the schema files` | The old name is still there. If the names are the wrong way around, swap them |
+| `the target has both table "users" and table "accounts"` | Both exist, so it is not a rename. Drop or move one first |
+| `the target has no table "usres" or "accounts"` | A typo in the old name, in a plan that would drop a table |
+| `the flag matched no column` | Neither column exists on the target table: a typo in the old name, or a database that never had the column |
+| `Rename flags do not chain` | `users=accounts` and `accounts=customers` together. Use `--rename-table users=customers` for a database two renames behind |
+| `drops and creates it again` | Another change to the renamed column cannot be made in place. Make that change in a separate run |
+| `"users" is a sequence on the target` | The name belongs to a view, a sequence or a type, not a table |
+| `the schema files declare another object named "users"` | The old name is reused in the same plan, for example by a view. Add that object in a separate run, after the rename |
+
+## Limits
+
+The flags do not cover:
+
+- Partitioned tables and partitions
+- Tables that inherit from another table or have inheritance children, including children in another schema
+- Tables listed under [`[data] tables`](/docs/workflow/config-data) or matched by [`[ignore]`](/docs/cli/ignore)
+- Views, materialized views, sequences, types, functions and other objects
+- Moving a table to another schema
+
+For these, [edit the plan](/docs/workflow/edit-plan).

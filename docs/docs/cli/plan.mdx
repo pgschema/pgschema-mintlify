@@ -213,6 +213,18 @@ By default, the plan command uses an embedded PostgreSQL instance to validate yo
   A read that times out is tried again with exponential backoff, up to three attempts in total. Each retry is reported on stderr. The timeout is not sent to the [plan database](/docs/cli/plan-db).
 </ParamField>
 
+<ParamField path="--rename-table" type="string">
+  Rename a table instead of dropping and creating it, as `<old>=<new>`. Repeatable.
+
+  The schema files must declare the new name and not the old one. The rename is planned only for a target that still has the old name, so the same flag works for every environment. See [Rename a Table or Column](/docs/workflow/renames).
+</ParamField>
+
+<ParamField path="--rename-column" type="string">
+  Rename a column instead of dropping and adding it, as `<table>.<old>=<new>`. Repeatable.
+
+  `<table>` is the name in the schema files, which is the new name when the table is renamed in the same run.
+</ParamField>
+
 <ParamField path="--config" type="string">
   Path to the project configuration file, [`pgschema.toml`](/docs/cli/config). Defaults to `pgschema.toml` in the current directory, if present.
 
