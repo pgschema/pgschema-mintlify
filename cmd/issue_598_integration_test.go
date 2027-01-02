@@ -97,3 +97,40 @@ CREATE INDEX pt_value ON ONLY pt(value);
 	require.False(t, indexValidity(t, db, schema, "pt_value"))
 	db.requireNoChanges(t, schema)
 }
+
+// TestReplanAddsForeignKeyAfterIndexRepair checks the order of a plan that
+// both repairs an invalid unique index and adds foreign keys that need it.
+// PostgreSQL does not accept an invalid index as the key of a foreign key
+// (SQLSTATE 42830), so the foreign keys of a new table and of an existing
+// table must wait for the rebuild. This is the plan that follows an apply
+// that stopped at the CREATE UNIQUE INDEX CONCURRENTLY.
+func TestReplanAddsForeignKeyAfterIndexRepair(t *testing.T) {
+	db := newTargetDB(t)
+	const schema = "app598fk"
+	db.Exec(t, "CREATE SCHEMA "+schema)
+	writeFile(t, "schema.sql", `
+CREATE TABLE audit(code integer);
+CREATE TABLE item(id integer PRIMARY KEY, code integer NOT NULL);
+CREATE UNIQUE INDEX item_code_uq ON item(code);
+`)
+	db.apply(t, schema, db.plan(t, schema))
+	db.Exec(t, `UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'app598fk.item_code_uq'::regclass`)
+
+	// audit sorts before item, so its ALTER TABLE runs before item's index steps.
+	writeFile(t, "schema.sql", `
+CREATE TABLE audit(code integer);
+CREATE TABLE item(id integer PRIMARY KEY, code integer NOT NULL);
+CREATE UNIQUE INDEX item_code_uq ON item(code);
+ALTER TABLE audit ADD CONSTRAINT audit_code_fkey FOREIGN KEY (code) REFERENCES item(code);
+CREATE TABLE item_ref(code integer REFERENCES item(code));
+`)
+	p := db.plan(t, schema)
+	sql := sqlOf(p)
+	require.Contains(t, sql, "REINDEX INDEX CONCURRENTLY item_code_uq;", "plan:\n%s", sql)
+
+	db.apply(t, schema, reload(t, p))
+	require.True(t, indexValidity(t, db, schema, "item_code_uq"))
+	require.Equal(t, 2, db.Count(t, `SELECT count(*) FROM pg_constraint
+		WHERE conname IN ('audit_code_fkey', 'item_ref_code_fkey') AND conindid = 'app598fk.item_code_uq'::regclass`))
+	db.requireNoChanges(t, schema)
+}

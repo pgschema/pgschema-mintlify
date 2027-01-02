@@ -901,7 +901,8 @@ func planFKRecreationForReplacedConstraints(modifiedTables []*tableDiff, addedTa
 	}
 
 	// Unique/PK constraints and unique indexes newly added to existing tables
-	// in this migration. These are emitted in the modify phase, so FKs in new
+	// in this migration, and unique indexes it rebuilds because they are
+	// invalid. These are emitted in the modify phase, so FKs in new
 	// tables that depend on them must be deferred past CREATE TABLE (issue #506).
 	addedConstraints := make(map[string][]*ir.Constraint)
 	addedUniqueIndexes := make(map[string][]*ir.Index)
@@ -914,6 +915,13 @@ func planFKRecreationForReplacedConstraints(modifiedTables []*tableDiff, addedTa
 		}
 		for _, idx := range td.AddedIndexes {
 			if idx.Type == ir.IndexTypeUnique && !idx.IsPartial {
+				addedUniqueIndexes[key] = append(addedUniqueIndexes[key], idx)
+			}
+		}
+		// An invalid unique index cannot be the key of a foreign key (SQLSTATE
+		// 42830) until its rebuild, which also runs in the modify phase. (#598)
+		for _, indexDiff := range td.ModifiedIndexes {
+			if idx := indexDiff.New; indexDiff.InvalidRebuild && idx.Type == ir.IndexTypeUnique && !idx.IsPartial {
 				addedUniqueIndexes[key] = append(addedUniqueIndexes[key], idx)
 			}
 		}
