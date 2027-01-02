@@ -155,7 +155,7 @@ WHERE c.relname = 'idx_users_name'
   AND n.nspname = 'public';
 ```
 
-The new index is built with `CREATE INDEX CONCURRENTLY` in a group of its own, followed by a step that waits for the build to finish. See [Online DDL](/docs/workflow/online-ddl).
+The new index is built with `CREATE INDEX CONCURRENTLY` in a group of its own, followed by a step that waits for the build to finish. See [Online DDL](/docs/guides/online-ddl).
 
 ## Step 4: Apply Changes
 

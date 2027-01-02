@@ -6,12 +6,12 @@ description: "Edit a generated plan to backfill a column or add any step the dif
 `plan` works out its SQL from the difference between two schemas. Some changes need a step that the difference cannot express:
 
 - A new `NOT NULL` column needs values for the rows that already exist.
-- A renamed view or sequence looks like one object dropped and another created. Tables and columns have [flags for that](/docs/workflow/renames).
+- A renamed view or sequence looks like one object dropped and another created. Tables and columns have [flags for that](/docs/guides/renames).
 
 For these, declare the end state in your schema file as usual, generate a plan, then edit `plan.json` before you apply it.
 
 <Note>
-To keep the rows of a lookup table in your schema files, use [Config Data](/docs/workflow/config-data) instead. This page is about one-off steps.
+To keep the rows of a lookup table in your schema files, use [Config Data](/docs/guides/config-data) instead. This page is about one-off steps.
 </Note>
 
 ## How It Works
@@ -33,7 +33,7 @@ A plan holds `groups`, and each group holds `steps`. `apply` runs the groups in 
 - **Keep `type`, `operation` and `path` on a step you rewrite.** The summary that `apply` shows before it asks for confirmation is built from them. A step without them still runs and still appears under "SQL to be executed", but the summary does not list it. A plan in which no step has them is shown as "No changes detected", with no SQL at all.
 - **A `DROP` you add runs as written.** `apply` scopes generated drops to the [target schema](/docs/cli/apply#schema-scope), but not the ones in steps you add.
 
-Leave `source_fingerprint`, `pgschema_version` and `role` as they are. Do not edit the row steps of a plan that changes [managed rows](/docs/workflow/config-data): `apply` checks them against the plan's `data_guards`, so generate that plan again instead.
+Leave `source_fingerprint`, `pgschema_version` and `role` as they are. Do not edit the row steps of a plan that changes [managed rows](/docs/guides/config-data): `apply` checks them against the plan's `data_guards`, so generate that plan again instead.
 
 ## Example: Backfill a New Column
 
@@ -140,12 +140,12 @@ CREATE TABLE users (
 </Steps>
 
 <Tip>
-On a large table, a backfill in the same transaction holds its locks for the whole update. Split the change in three: apply a plan that adds the column as nullable, run the `UPDATE` in batches with your own tooling, then apply a second plan that sets `NOT NULL`. See [Online DDL](/docs/workflow/online-ddl#not-null-constraints) for how `pgschema` adds the constraint without a long lock.
+On a large table, a backfill in the same transaction holds its locks for the whole update. Split the change in three: apply a plan that adds the column as nullable, run the `UPDATE` in batches with your own tooling, then apply a second plan that sets `NOT NULL`. See [Online DDL](/docs/guides/online-ddl#not-null-constraints) for how `pgschema` adds the constraint without a long lock.
 </Tip>
 
 ## Example: Rename an Object
 
-For a table or a column, do not edit the plan: pass [`--rename-table` or `--rename-column`](/docs/workflow/renames), and `plan` writes the rename and the names that follow it.
+For a table or a column, do not edit the plan: pass [`--rename-table` or `--rename-column`](/docs/guides/renames), and `plan` writes the rename and the names that follow it.
 
 Other objects have no flag. `pgschema` compares states, so renaming a materialized view from `daily_totals` to `daily_sales` in the schema file plans a `DROP MATERIALIZED VIEW` step and a `CREATE MATERIALIZED VIEW` step, and the view is built again from scratch. Replace both steps with one rename:
 

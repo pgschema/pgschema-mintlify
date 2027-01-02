@@ -140,7 +140,7 @@ Both tools target this level.
 
 **Ownership.** pgschema ignores `OWNER TO` in schema files, like `pg_dump --no-owner`, so one schema file works across environments with different owners. It manages the [owner of the schema and of the database](/docs/cli/schema-database-owner) from `pgschema.toml`, and [`--role`](/docs/cli/schema-database-owner#running-as-another-role) makes new objects belong to a role other than the login. It never transfers existing tables or functions. pg-delta records each object's owner and emits `ALTER ... OWNER TO`.
 
-**Renames.** The `pgdelta` CLI defaults to `--renames prompt`. It asks about each candidate and treats an unconfirmed one as a drop and a create. `--accept-rename <from>=<to>` confirms one without a prompt. pgschema never guesses: a changed name is a drop and a create unless [`--rename-table` or `--rename-column`](/docs/workflow/renames) names it, and those cover tables and columns. For other objects you can [edit the plan](/docs/workflow/edit-plan).
+**Renames.** The `pgdelta` CLI defaults to `--renames prompt`. It asks about each candidate and treats an unconfirmed one as a drop and a create. `--accept-rename <from>=<to>` confirms one without a prompt. pgschema never guesses: a changed name is a drop and a create unless [`--rename-table` or `--rename-column`](/docs/guides/renames) names it, and those cover tables and columns. For other objects you can [edit the plan](/docs/guides/edit-plan).
 
 ### Database- and cluster-level objects
 
@@ -176,7 +176,7 @@ Some extensions keep their configuration in ordinary tables, not in the catalog.
 - pg_partman parent tables, through `create_parent`.
 - Supabase Vault, where it checks only that the extension is present and never reads secrets.
 
-pg-delta does not diff rows outside these handlers. Rows left behind by statements in your schema files produce a warning, and the plan stays schema-only. Supabase Storage buckets are rows, so they are not covered. pgschema diffs rows for the [lookup tables you list](/docs/workflow/config-data) in the schema it manages.
+pg-delta does not diff rows outside these handlers. Rows left behind by statements in your schema files produce a warning, and the plan stays schema-only. Supabase Storage buckets are rows, so they are not covered. pgschema diffs rows for the [lookup tables you list](/docs/guides/config-data) in the schema it manages.
 
 **Reporting what is not modeled.** pg-delta reports objects of a kind it cannot model as `unmodeled_kind` warnings, and `--strict-coverage` turns them into failures. pgschema warns about the statements it skips in schema files, such as `OWNER TO`, role statements, and grants on a schema or database. It does not list every unsupported object in the target.
 
@@ -194,7 +194,7 @@ Supabase's announcement puts zero-downtime rollout out of scope: "Running it saf
 - Emits `NOT VALID` only when the desired constraint is itself declared `NOT VALID`. A new foreign key or check constraint is added in one statement, and `NOT NULL` is a plain `SET NOT NULL`.
 - Replaces a changed index by dropping the old one and creating the new one.
 
-**What pgschema does by default** ([online DDL](/docs/workflow/online-ddl)):
+**What pgschema does by default** ([online DDL](/docs/guides/online-ddl)):
 
 - A new index is built with `CREATE INDEX CONCURRENTLY`, outside a transaction.
 - A changed index is rebuilt concurrently under a temporary name while the old one stays in place, then swapped in.
@@ -233,7 +233,7 @@ Both tools can export an existing database into one file per object.
 
 An export loads in the order its manifest records. Other files load in name order. When a load fails on a dependency, pg-delta reorders the files and tries again, unless you pass `--no-reorder`.
 
-**pgschema.** [`dump --multi-file`](/docs/workflow/modular-schema-files) writes a `main.sql` entry point with `\i` includes and the same kind of per-type directories. `\i` is a `psql` directive, so the files also load with plain `psql -f main.sql`. pgschema loads files in the order `main.sql` includes them and does not reorder them.
+**pgschema.** [`dump --multi-file`](/docs/guides/modular-schema-files) writes a `main.sql` entry point with `\i` includes and the same kind of per-type directories. `\i` is a `psql` directive, so the files also load with plain `psql -f main.sql`. pgschema loads files in the order `main.sql` includes them and does not reorder them.
 
 ## Scoping what is managed
 

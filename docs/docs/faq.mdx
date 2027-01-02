@@ -38,7 +38,7 @@ pgschema focuses on schema structure (tables, indexes, functions, etc.). By defa
 - [Roles and memberships](/docs/cli/roles-memberships)
 - [The owner of the schema and of the database](/docs/cli/schema-database-owner)
 - [Database-wide default privileges](/docs/syntax/alter_default_privileges#database-wide-defaults)
-- [Rows of lookup tables](/docs/workflow/config-data)
+- [Rows of lookup tables](/docs/guides/config-data)
 
 It doesn't manage:
 - Database-level settings
@@ -106,7 +106,7 @@ pgschema uses fingerprinting to detect if the database schema has changed since 
 - Before applying changes, pgschema verifies the fingerprint still matches
 - If the schema has changed (concurrent modifications), the apply operation will fail safely
 - This prevents conflicts and ensures migrations are applied to the expected schema state
-- When `pgschema.toml` manages them, the fingerprint also covers the rows of [managed tables](/docs/workflow/config-data#safety), [roles](/docs/cli/roles-memberships#concurrent-change-detection) and [owners](/docs/cli/schema-database-owner#concurrent-change-detection)
+- When `pgschema.toml` manages them, the fingerprint also covers the rows of [managed tables](/docs/guides/config-data#safety), [roles](/docs/cli/roles-memberships#concurrent-change-detection) and [owners](/docs/cli/schema-database-owner#concurrent-change-detection)
 
 ### Can I use pgschema for database comparisons?
 

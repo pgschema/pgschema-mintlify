@@ -94,7 +94,7 @@ pgschema generates and runs SQL for one engine, so it can make Postgres's own me
 
 A schema is the level at which Postgres itself organizes a database. Tables, views, functions, and types all live in one, and `search_path` and ownership work on it.
 
-pgschema's workflow uses the same unit. `dump`, `plan`, and `apply` each take one schema, chosen with `--schema`. Dumps and plans [leave the schema's own objects unqualified](/docs/cli/dump#schema-qualification), so the same files apply to any schema. In a schema-per-tenant database, one set of files [reconciles every tenant](/docs/workflow/tenant-schema).
+pgschema's workflow uses the same unit. `dump`, `plan`, and `apply` each take one schema, chosen with `--schema`. Dumps and plans [leave the schema's own objects unqualified](/docs/cli/dump#schema-qualification), so the same files apply to any schema. In a schema-per-tenant database, one set of files [reconciles every tenant](/docs/guides/tenant-schema).
 
 Atlas takes its scope from the [connection URL](https://atlasgo.io/concepts/dev-database): one schema when the URL sets `search_path`, the whole database when it does not.
 
@@ -140,7 +140,7 @@ ALTER INDEX users_email_idx_pgschema_new RENAME TO users_email_idx;
 
 Concurrent builds allow writes to continue, but require two scans of the table. The final drop and rename still take a brief `ACCESS EXCLUSIVE` lock on the table.
 
-We also simulated an interruption by leaving both indexes in place after the build. The next plan [adopted the finished replacement](/docs/workflow/online-ddl#modifying-indexes) and contained only the drop and rename.
+We also simulated an interruption by leaving both indexes in place after the build. The next plan [adopted the finished replacement](/docs/guides/online-ddl#modifying-indexes) and contained only the drop and rename.
 
 #### Adding a NOT NULL constraint
 
@@ -165,7 +165,7 @@ ALTER TABLE users ADD CONSTRAINT users_email_not_null
 ALTER TABLE users VALIDATE CONSTRAINT users_email_not_null;
 ```
 
-`NOT NULL … NOT VALID` needs Postgres 18 or later. On Postgres 15 to 17, pgschema [reaches the same result with a `CHECK` constraint](/docs/workflow/online-ddl#not-null-constraints). Foreign keys and `CHECK` constraints are [added the same way](/docs/workflow/online-ddl#constraint-operations).
+`NOT NULL … NOT VALID` needs Postgres 18 or later. On Postgres 15 to 17, pgschema [reaches the same result with a `CHECK` constraint](/docs/guides/online-ddl#not-null-constraints). Foreign keys and `CHECK` constraints are [added the same way](/docs/guides/online-ddl#constraint-operations).
 
 #### Which NOT NULL steps block writes?
 

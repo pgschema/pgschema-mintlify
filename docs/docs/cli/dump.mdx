@@ -145,7 +145,7 @@ pgschema apply --host staging-host --db myapp --user postgres --file current.sql
 ## Output Options
 
 <ParamField path="--multi-file" type="boolean" default="false">
-  Output schema to multiple files organized by object type. See [Modular Schema Files](/docs/workflow/modular-schema-files).
+  Output schema to multiple files organized by object type. See [Modular Schema Files](/docs/guides/modular-schema-files).
   
   When enabled, creates a structured directory with:
   - Main file with header and include statements
@@ -202,7 +202,7 @@ You can exclude specific database objects from dumps using the `[ignore]` table 
 
 ## Managed Rows
 
-Rows of the tables listed under `[data]` in `pgschema.toml` are written as `INSERT` statements after the schema objects. With `--multi-file` each table gets its own file in `data/`. Without `[data]` the dump holds no rows. See [Config Data](/docs/workflow/config-data).
+Rows of the tables listed under `[data]` in `pgschema.toml` are written as `INSERT` statements after the schema objects. With `--multi-file` each table gets its own file in `data/`. Without `[data]` the dump holds no rows. See [Config Data](/docs/guides/config-data).
 
 ## Examples
 

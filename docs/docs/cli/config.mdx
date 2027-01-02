@@ -34,7 +34,7 @@ Every section is optional, and each one turns on a feature that is off without i
 | Section | What it does | Reference |
 |---|---|---|
 | `[ignore]` | Excludes objects from `dump`, `plan` and `apply` by name pattern | [Ignore](/docs/cli/ignore) |
-| `[data]` | Treats the rows of the listed tables as part of the schema | [Config Data](/docs/workflow/config-data) |
+| `[data]` | Treats the rows of the listed tables as part of the schema | [Config Data](/docs/guides/config-data) |
 | `[schema] owner` | Sets the role that owns the schema | [Schema and Database Owner](/docs/cli/schema-database-owner) |
 | `[database] owner` | Sets the role that owns the database | [Schema and Database Owner](/docs/cli/schema-database-owner#the-database-owner) |
 | `[database] default_privileges` | Lists the roles whose database-wide default privileges are managed | [ALTER DEFAULT PRIVILEGES](/docs/syntax/alter_default_privileges#database-wide-defaults) |
@@ -58,7 +58,7 @@ pgschema plan --config config/production.toml --file schema.sql
 
 `[ignore]`, `[data]` and `[schema]` apply to the schema a run targets. `[database]` applies to the database you connect to, and `[cluster]` to the whole PostgreSQL cluster.
 
-When you run `pgschema` once per schema, as in [tenant schema reconciliation](/docs/workflow/tenant-schema), use one file for every run. Two runs with different `[database]` or `[cluster]` settings would undo each other.
+When you run `pgschema` once per schema, as in [tenant schema reconciliation](/docs/guides/tenant-schema), use one file for every run. Two runs with different `[database]` or `[cluster]` settings would undo each other.
 
 ## What Does Not Go Here
 

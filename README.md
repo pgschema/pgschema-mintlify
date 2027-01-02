@@ -99,7 +99,7 @@ A project can opt in to more through [`pgschema.toml`](https://www.pgschema.com/
 | Setting | What it manages |
 |---------|-----------------|
 | [`[ignore]`](https://www.pgschema.com/docs/cli/ignore) | Objects to leave out of dump, plan and apply |
-| [`[data]`](https://www.pgschema.com/docs/workflow/config-data) | Rows of the lookup tables you list, such as countries or plan tiers |
+| [`[data]`](https://www.pgschema.com/docs/guides/config-data) | Rows of the lookup tables you list, such as countries or plan tiers |
 | [`[cluster.roles]`](https://www.pgschema.com/docs/cli/roles-memberships) | Role attributes and memberships |
 | [`[schema] owner`, `[database] owner`](https://www.pgschema.com/docs/cli/schema-database-owner) | The owner of the schema and of the database |
 | [`[database] default_privileges`](https://www.pgschema.com/docs/syntax/alter_default_privileges#database-wide-defaults) | Database-wide default privileges of the creator roles you list |

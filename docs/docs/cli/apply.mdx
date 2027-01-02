@@ -192,7 +192,7 @@ When using File Mode (`--file`), the apply command generates a plan internally u
 <ParamField path="--rename-table" type="string">
   Rename a table instead of dropping and creating it, as `<old>=<new>`. Repeatable. File Mode only.
 
-  A saved plan already holds its renames, so the flag is an error with `--plan`. Pass it to the [`plan`](/docs/cli/plan#param-rename-table) command that writes the plan. See [Rename a Table or Column](/docs/workflow/renames).
+  A saved plan already holds its renames, so the flag is an error with `--plan`. Pass it to the [`plan`](/docs/cli/plan#param-rename-table) command that writes the plan. See [Rename a Table or Column](/docs/guides/renames).
 </ParamField>
 
 <ParamField path="--rename-column" type="string">
@@ -212,7 +212,7 @@ When using File Mode (`--file`), the apply command generates a plan internally u
 
   A file named with `--config` must exist, and it replaces the default file rather than merging with it.
 
-  With `--plan`, pass the same `--config` the plan was generated with. The [schema fingerprint](#schema-fingerprint-validation) covers the objects included by your ignore rules, roles declared under [`[cluster]`](/docs/cli/roles-memberships), and rows in tables listed under [`[data]`](/docs/workflow/config-data). The [ownership settings](/docs/cli/schema-database-owner) add the schema or database owner to the check. Setting `[database] owner` also includes the database name.
+  With `--plan`, pass the same `--config` the plan was generated with. The [schema fingerprint](#schema-fingerprint-validation) covers the objects included by your ignore rules, roles declared under [`[cluster]`](/docs/cli/roles-memberships), and rows in tables listed under [`[data]`](/docs/guides/config-data). The [ownership settings](/docs/cli/schema-database-owner) add the schema or database owner to the check. Setting `[database] owner` also includes the database name.
 </ParamField>
 
 ## Ignoring Objects
@@ -369,7 +369,7 @@ To resolve this issue:
 3. Apply the new plan: pgschema apply ...
 ```
 
-The fingerprint covers more than the schema objects when `pgschema.toml` asks for it: rows of the tables under [`[data]`](/docs/workflow/config-data#safety), roles under [`[cluster]`](/docs/cli/roles-memberships#concurrent-change-detection), and the [schema and database owners](/docs/cli/schema-database-owner#concurrent-change-detection). Run `apply --plan` with the configuration the plan was made with.
+The fingerprint covers more than the schema objects when `pgschema.toml` asks for it: rows of the tables under [`[data]`](/docs/guides/config-data#safety), roles under [`[cluster]`](/docs/cli/roles-memberships#concurrent-change-detection), and the [schema and database owners](/docs/cli/schema-database-owner#concurrent-change-detection). Run `apply --plan` with the configuration the plan was made with.
 
 ### Permission Checks
 
@@ -377,7 +377,7 @@ Before it executes the first group, `apply` checks that the role applying the pl
 
 ### Schema Scope
 
-A plan names the objects of its schema without the schema, and `apply` runs it with `search_path` set to the target schema followed by `public`. One plan file therefore fits any [tenant schema](/docs/workflow/tenant-schema). For a schema other than `public`, `apply` names the target schema in each `DROP` it runs, so a drop never reaches an object of the same name in `public`. A step you [added by hand](/docs/workflow/edit-plan) runs as written.
+A plan names the objects of its schema without the schema, and `apply` runs it with `search_path` set to the target schema followed by `public`. One plan file therefore fits any [tenant schema](/docs/guides/tenant-schema). For a schema other than `public`, `apply` names the target schema in each `DROP` it runs, so a drop never reaches an object of the same name in `public`. A step you [added by hand](/docs/guides/edit-plan) runs as written.
 
 ### Version Compatibility
 

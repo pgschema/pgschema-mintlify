@@ -101,5 +101,5 @@ Without `IN SCHEMA`, `ALTER DEFAULT PRIVILEGES` affects objects created across t
 
 `ALTER ... RENAME` in schema files has no effect on the plan: the files describe the end state, and a changed name is compared as a drop and a create.
 
-To rename a table or a column and keep its rows, pass [`--rename-table` or `--rename-column`](/docs/workflow/renames) to `plan` or `apply`. Renames of other objects are not supported. [Edit the plan](/docs/workflow/edit-plan) for those.
+To rename a table or a column and keep its rows, pass [`--rename-table` or `--rename-column`](/docs/guides/renames) to `plan` or `apply`. Renames of other objects are not supported. [Edit the plan](/docs/guides/edit-plan) for those.
 

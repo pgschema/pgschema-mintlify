@@ -62,7 +62,11 @@
     },
     {
       "source": "/workflow/:slug*",
-      "destination": "/docs/workflow/:slug*"
+      "destination": "/docs/guides/:slug*"
+    },
+    {
+      "source": "/docs/workflow/:slug*",
+      "destination": "/docs/guides/:slug*"
     },
     {
       "source": "/syntax/:slug*",
@@ -106,7 +110,7 @@
             "pages": [
               "docs/cli/config",
               "docs/cli/ignore",
-              "docs/workflow/modular-schema-files",
+              "docs/guides/modular-schema-files",
               "docs/cli/orm",
               "docs/cli/dotenv",
               "docs/cli/plan-db"
@@ -115,9 +119,9 @@
           {
             "group": "Manage Roles and Data",
             "pages": [
-              "docs/workflow/config-data",
+              "docs/guides/config-data",
               "docs/cli/roles-memberships",
-              "docs/workflow/application-roles",
+              "docs/guides/application-roles",
               "docs/cli/schema-database-owner"
             ]
           }
@@ -126,13 +130,13 @@
       {
         "tab": "Guides",
         "pages": [
-          "docs/workflow/local-to-production",
-          "docs/workflow/gitops",
-          "docs/workflow/rollback",
-          "docs/workflow/online-ddl",
-          "docs/workflow/renames",
-          "docs/workflow/edit-plan",
-          "docs/workflow/tenant-schema"
+          "docs/guides/renames",
+          "docs/guides/local-to-production",
+          "docs/guides/gitops",
+          "docs/guides/rollback",
+          "docs/guides/online-ddl",
+          "docs/guides/edit-plan",
+          "docs/guides/tenant-schema"
         ]
       },
       {

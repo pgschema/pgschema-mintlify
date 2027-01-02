@@ -83,7 +83,7 @@ ALTER TABLE subscription_tier ALTER COLUMN seat_limit SET NOT NULL;
 
 For tables listed in `[data]`, **`pgschema apply` deletes rows missing from `schema.sql`.**
 
-The [Config Data guide](/docs/workflow/config-data) covers the 10,000-row limit per table and how to exclude columns like `updated_at`. We discussed the design in [issue #559](https://github.com/pgplex/pgschema/issues/559).
+The [Config Data guide](/docs/guides/config-data) covers the 10,000-row limit per table and how to exclude columns like `updated_at`. We discussed the design in [issue #559](https://github.com/pgplex/pgschema/issues/559).
 
 ## Declarative roles and memberships
 

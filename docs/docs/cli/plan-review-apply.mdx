@@ -68,12 +68,12 @@ SELECT ...
 
 | Check | What to look for |
 | --- | --- |
-| Scope | Expect only `users` here. If unrelated objects appear, check the target database, schema, [ignore rules](/docs/cli/ignore) and [entry file](/docs/workflow/modular-schema-files). |
-| Data loss | Investigate every unexpected `DROP`. A dropped column and a new column might be a rename. Applying both statements would discard the old values. Plan again with [`--rename-column`](/docs/workflow/renames). |
+| Scope | Expect only `users` here. If unrelated objects appear, check the target database, schema, [ignore rules](/docs/cli/ignore) and [entry file](/docs/guides/modular-schema-files). |
+| Data loss | Investigate every unexpected `DROP`. A dropped column and a new column might be a rename. Applying both statements would discard the old values. Plan again with [`--rename-column`](/docs/guides/renames). |
 | Existing rows | The new column here accepts `NULL`. For a required column, check how existing rows will get a value. |
 | Locks and commits | Check which statements run together, how long they may hold locks and what will already have committed if a later group fails. See [Online DDL](#online-ddl). |
 
-If the desired schema is wrong, fix the files and plan again. If the desired schema is right but a table or a column was renamed, plan again with [`--rename-table` or `--rename-column`](/docs/workflow/renames). If the migration needs a backfill, [edit the steps in `plan.json`](/docs/workflow/edit-plan). Review the edited SQL before applying it. The original `plan.txt` won't reflect those edits.
+If the desired schema is wrong, fix the files and plan again. If the desired schema is right but a table or a column was renamed, plan again with [`--rename-table` or `--rename-column`](/docs/guides/renames). If the migration needs a backfill, [edit the steps in `plan.json`](/docs/guides/edit-plan). Review the edited SQL before applying it. The original `plan.txt` won't reflect those edits.
 
 ### Step 3: Apply the changes
 
@@ -107,7 +107,7 @@ diff -u plan.txt new-plan.txt
 
 The column addition should disappear, leaving the index build and its wait step. Review the remaining steps and apply `new-plan.json` once approved.
 
-The fingerprint covers managed schema objects. Depending on `pgschema.toml`, it can also cover [selected rows](/docs/workflow/config-data#safety), [roles and memberships](/docs/cli/roles-memberships#concurrent-change-detection) and [schema and database owners](/docs/cli/schema-database-owner#concurrent-change-detection).
+The fingerprint covers managed schema objects. Depending on `pgschema.toml`, it can also cover [selected rows](/docs/guides/config-data#safety), [roles and memberships](/docs/cli/roles-memberships#concurrent-change-detection) and [schema and database owners](/docs/cli/schema-database-owner#concurrent-change-detection).
 
 <Warning>
   The fingerprint checks the target database. It cannot tell whether someone changed the SQL in `plan.json` after review. Protect the approved file until deployment and review any edits again.
@@ -117,16 +117,16 @@ The fingerprint covers managed schema objects. Depending on `pgschema.toml`, it 
 
 In this example, `CREATE INDEX CONCURRENTLY` lets writes continue during the index build. The preceding `ALTER TABLE` still needs an exclusive lock. A long-running transaction can keep it waiting even when adding the column takes very little time.
 
-Use [`--lock-timeout`](/docs/cli/apply#param-lock-timeout) to limit each lock wait. The limit applies per wait, so retries and the index build can take longer than that limit. See [Online DDL](/docs/workflow/online-ddl) for how pgschema builds indexes and validates constraints in separate steps.
+Use [`--lock-timeout`](/docs/cli/apply#param-lock-timeout) to limit each lock wait. The limit applies per wait, so retries and the index build can take longer than that limit. See [Online DDL](/docs/guides/online-ddl) for how pgschema builds indexes and validates constraints in separate steps.
 
 ## Next steps
 
-The [Guides](/docs/workflow/local-to-production) apply this workflow to common situations:
+The [Guides](/docs/guides/renames) apply this workflow to common situations:
 
-- [Local to Production](/docs/workflow/local-to-production): promote a change through each environment
-- [GitOps](/docs/workflow/gitops): run `plan` and `apply` from your CI pipeline
-- [Rollback](/docs/workflow/rollback): return to a previous version of the schema
-- [Online DDL](/docs/workflow/online-ddl): change indexes and constraints without blocking writes
-- [Rename a Table or Column](/docs/workflow/renames): keep the rows when a name changes
-- [Edit a Plan](/docs/workflow/edit-plan): add a backfill or another step the diff cannot infer
-- [Tenant Schema Reconciliation](/docs/workflow/tenant-schema): apply one schema file to every tenant schema
+- [Rename a Table or Column](/docs/guides/renames): keep the rows when a name changes
+- [Local to Production](/docs/guides/local-to-production): promote a change through each environment
+- [GitOps](/docs/guides/gitops): run `plan` and `apply` from your CI pipeline
+- [Rollback](/docs/guides/rollback): return to a previous version of the schema
+- [Online DDL](/docs/guides/online-ddl): change indexes and constraints without blocking writes
+- [Edit a Plan](/docs/guides/edit-plan): add a backfill or another step the diff cannot infer
+- [Tenant Schema Reconciliation](/docs/guides/tenant-schema): apply one schema file to every tenant schema
